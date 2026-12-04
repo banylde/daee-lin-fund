@@ -4,6 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trading_day import latest_trading_day
 import company_gate
+import rebalance
 C = json.load(open(os.path.join(ROOT, "config.json")))
 GC = C.get("gate_company") or {}
 WL = None
@@ -295,8 +296,10 @@ def event_key(e):
     return (e.get("date"), e.get("quarter"), inn, out)
 
 def append_rebalance(prev, new, date, quarter, full, changes, reason, weights):
-    """正式名单发生调入/调出（或新季度冻结）时追加一条。同一日、同一季度、同一组代码不重复写。"""
+    """正式名单发生调入/调出时追加一条。名单未变不写空调仓记录。同一日、同一季度、同一组代码不重复写。"""
     prev, new = prev or [], new or []
+    if not rebalance.should_record_rebalance(prev, new):
+        return
     by_prev = {p.get("style"): p for p in prev}
     by_new = {p.get("style"): p for p in new}
     inn, outp = [], []
@@ -317,12 +320,15 @@ def append_rebalance(prev, new, date, quarter, full, changes, reason, weights):
     h["events"].sort(key=lambda e: (e.get("date") or "", e.get("quarter") or ""))
     json.dump(h, open(HIST, "w"), ensure_ascii=False, indent=1)
 
-# ---------- 正式名单（季度） ----------
+# ---------- 正式名单（按周评估，调仓同步） ----------
 OP = os.path.join(ROOT, "data", "official.json")
 old = json.load(open(OP)) if os.path.exists(OP) else None
 RB = C["rebalance"]
-def qkey(d): 
-    m = [x for x in RB["months"] if (d.month, d.day) >= (x, RB["day"])]
+RUN_DATE = rebalance.beijing_today()
+def qkey(d):
+    months = RB.get("months") or [1, 4, 7, 10]
+    day = RB.get("day", 25)
+    m = [x for x in months if (d.month, d.day) >= (x, day)]
     return f"{d.year}Q{len(m)}" if m else f"{d.year - 1}Q4"
 qk = qkey(DATA_DATE)
 def trig(r, o=None):
@@ -336,6 +342,8 @@ def trig(r, o=None):
 newsel = cur()
 pending = []
 recompute_weights = False
+start_picks = [dict(p) for p in (old or {}).get("picks") or []]
+official_dirty = False
 
 def pick_company_ok(p):
     """不合格或未核实的基金公司不得留在正式名单。"""
@@ -348,39 +356,47 @@ def pick_company_ok(p):
     company = (rec or {}).get("company") or ((COMAP.get(code) or {}) if isinstance(COMAP.get(code), dict) else {}).get("company")
     return bool(company_gate.check(company, WL).get("pass"))
 
-if old is None or old.get("quarter") != qk:
-    recompute_weights = True
-    full = old is None or DATA_DATE.month == RB["annual_full_month"]
+def write_official(obj):
+    json.dump(obj, open(OP, "w"), ensure_ascii=False, indent=1)
+
+window = rebalance.in_weekly_window(RUN_DATE, C)
+if old is None or window:
+    full = old is None or rebalance.due_annual_full(RUN_DATE, old, C)
     prev = [dict(p) for p in (old or {}).get("picks") or []]
-    picks, changes = {}, []
-    for s in STY:
-        inc = next((p for p in (old or {}).get("picks", []) if p["style"] == s), None) if not full else None
-        incr = F.get(inc["code"]) if inc else None
-        keep = incr and incr.get("g2") and incr.get("g4") and incr.get("g_company") and not trig(incr, inc)
-        r = incr if keep else newsel.get(s)
-        if r: picks[s] = {"style": s, "code": r["code"], "name": r["name"], "mgr": r["mgr"]}
-        if inc and (not r or r["code"] != inc["code"]): changes.append(f"{s}：{inc['name']}→{r['name'] if r else '空缺'}")
-    new_picks = [picks[s] for s in STY if s in picks]
-    ch = changes or (["首次建立"] if full and not old else [])
-    reason = "；".join(ch) if ch else ("全流程重跑，名单未变" if full else "季度调仓，名单未变")
-    pending.append({"date": DATA_DATE.isoformat(), "quarter": qk, "full": full, "changes": ch, "reason": reason,
-                    "prev": prev, "new": new_picks})
-    old = {"quarter": qk, "rebalance_date": DATA_DATE.isoformat(), "full_rerun": full, "picks": new_picks, "changes": ch}
-    json.dump(old, open(OP, "w"), ensure_ascii=False, indent=1)
-# 季度冻结不得覆盖公司硬门槛：不合格者立即移出，不放大其余权重，不强制补入
+    new_picks, ch = rebalance.evaluate_official_picks(
+        STY, prev, newsel, F, full,
+        lambda rec, inc: rebalance.incumbent_keeps(rec, inc, trig),
+    )
+    changed = rebalance.list_changed(prev, new_picks)
+    if old is None or changed:
+        recompute_weights = bool(full)
+        if not ch:
+            ch = ["首次建立"] if full and not prev else []
+        reason = "；".join(ch) if ch else ("全流程重跑，名单未变" if full else "周评估，名单未变")
+        pending.append({"date": RUN_DATE.isoformat(), "quarter": qk, "full": full, "changes": ch, "reason": reason,
+                        "prev": prev, "new": new_picks})
+        meta = {k: v for k, v in (old or {}).items() if k not in {"quarter", "rebalance_date", "full_rerun", "full_rerun_year", "picks", "changes"}}
+        old = {**meta, "quarter": qk, "rebalance_date": RUN_DATE.isoformat(), "full_rerun": full,
+               "picks": new_picks, "changes": ch or ((old or {}).get("changes") or [])}
+        if full:
+            old["full_rerun_year"] = RUN_DATE.year
+        official_dirty = True
+    elif full and old is not None:
+        # 全流程已评估但名单未变：只记下年份，避免同一 1 月内下周再重跑；不写空调仓记录
+        old["full_rerun_year"] = RUN_DATE.year
+        official_dirty = True
+# 窗口外公司硬门槛仍立即移出不合格者，不放大其余权重，不强制补入
 if old and (GC.get("enabled", True)):
     prev = [dict(p) for p in old.get("picks") or []]
-    kept, dropped = [], []
-    for p in prev:
-        (kept if pick_company_ok(p) else dropped).append(p)
+    kept, dropped = rebalance.drop_company_failures(prev, pick_company_ok)
     if dropped:
         lines = [f"{p.get('style')}：公司门槛移出{p.get('name')}（{p.get('code')}）" for p in dropped]
         old["picks"] = kept
         old.setdefault("changes", []).extend(lines)
-        pending.append({"date": DATA_DATE.isoformat(), "quarter": old.get("quarter") or qk, "full": False,
+        pending.append({"date": RUN_DATE.isoformat(), "quarter": old.get("quarter") or qk, "full": False,
                         "changes": lines, "reason": "；".join(lines) + "；对应风格暂空，权重不放大，不强制补入",
                         "prev": prev, "new": [dict(p) for p in kept]})
-        json.dump(old, open(OP, "w"), ensure_ascii=False, indent=1)
+        official_dirty = True
 # 规则改动后空缺类补入（仅 config.fill_styles 列明的类，且该类正式名单为空时）
 fill = [s for s in C.get("fill_styles", []) if s not in {p["style"] for p in old["picks"]} and newsel.get(s)]
 # 公司门槛不合格的风格不得借 fill_styles 补回；fill 前再过滤候选
@@ -393,26 +409,20 @@ if fill:
         line = f"{s}：规则改动后补入{r['name']}（{DATA_DATE.isoformat()}）"
         old.setdefault("changes", []).append(line); added.append(line)
     old["picks"].sort(key=lambda p: STY.index(p["style"]))
-    pending.append({"date": DATA_DATE.isoformat(), "quarter": old.get("quarter"), "full": False, "changes": added,
+    pending.append({"date": RUN_DATE.isoformat(), "quarter": old.get("quarter") or qk, "full": False, "changes": added,
                     "reason": "；".join(added), "prev": prev, "new": [dict(p) for p in old["picks"]]})
-    json.dump(old, open(OP, "w"), ensure_ascii=False, indent=1)
+    official_dirty = True
 EXN = re.compile(r"持有|封闭|定开|定期开放|养老|目标日期|[一二两三四五六]年|\d+年|[一二两三六九十]+个月|\d+个月")
-HIT = [p["name"] for p in old["picks"] if EXN.search(p["name"])]
-OFF = {p["style"]: p for p in old["picks"]}
+HIT = [p["name"] for p in ((old or {}).get("picks") or []) if EXN.search(p["name"])]
+OFF = {p["style"]: p for p in (old["picks"] if old else [])}
 offr = {s: F[p["code"]] for s, p in OFF.items() if p["code"] in F and F[p["code"]].get("perf")}
-# 仅新季度/首次建立时重算权重；且六风格未齐时不把剩余仓位放大到 100%
-all_styles_filled = all(s in OFF for s in STY)
-if recompute_weights and all_styles_filled:
-    W8 = weights(offr)
-    for p in old["picks"]:
-        p["weight"] = W8.get(p["style"])
-else:
-    W8 = {p.get("style"): p.get("weight") for p in old["picks"]}
-json.dump(old, open(OP, "w"), ensure_ascii=False, indent=1)
+# 仅全流程重跑且六风格齐全时重算波动率倒数权重；否则替换继承该风格原权重，未齐不放大到 100%
+W8 = rebalance.inherit_style_weights(STY, start_picks, old["picks"] if old else [], offr, recompute_weights, weights)
+if official_dirty and old is not None:
+    write_official(old)
 for ev in pending:
     append_rebalance(ev["prev"], ev["new"], ev["date"], ev["quarter"], ev["full"], ev["changes"], ev["reason"], W8)
-nq = [(DATA_DATE.year + (1 if m <= DATA_DATE.month and (m, RB["day"]) <= (DATA_DATE.month, DATA_DATE.day) else 0), m) for m in RB["months"]]
-nxt = min(dt.date(y, m, RB["day"]) for y, m in nq if dt.date(y, m, RB["day"]) > DATA_DATE)
+nxt = rebalance.next_friday_window(RUN_DATE)
 
 def fetch_meta():
     p = os.path.join(ROOT, "data", "fetch_status.json")

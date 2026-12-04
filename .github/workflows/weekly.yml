@@ -1,7 +1,7 @@
 name: 每周更新选基数据
 on:
   schedule:
-    - cron: "0 9 * * 5"   # UTC 09:00 = 北京时间周五 17:00
+    - cron: "0 9 * * 5"   # UTC 09:00 = 北京时间周五 17:00；同步评估正式名单，有变动才写入，不是每周必换
   workflow_dispatch:
 permissions:
   contents: write
