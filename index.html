@@ -66,7 +66,7 @@ td:first-child,th:first-child{text-align:left}
 <p class="fillnote">纸面成交：信号在信号日收盘后计算，按下一交易日开盘（T+1 开盘）成交。开放式基金看板不设涨跌停跳过。</p>
 </div></header>
 <div id="stale" class="stale"><b>数据过期</b><div id="stale-why" class="mute"></div></div>
-<div class="card"><h2>当期六仙（正式名单 · 每季度调仓）</h2><div class="grid" id="six"></div><div class="mute" id="rb" style="margin-top:12px"></div></div>
+<div class="card"><h2>当期六仙（正式名单 · 按周评估）</h2><div class="grid" id="six"></div><div class="mute" id="rb" style="margin-top:12px"></div></div>
 <div class="card"><h2>调仓记录</h2><div class="wrap" style="margin:0"><table id="hist"></table></div><div class="mute" id="histnote" style="margin-top:8px"></div></div>
 <div class="card"><h2>四关漏斗（各类候选池剩余只数）</h2><div class="wrap" style="margin:0"><table id="fun"></table></div><div class="mute" id="fails" style="margin-top:8px"></div></div>
 <div class="card"><h2>组合体检</h2><div id="chk" class="mute"></div></div>
@@ -110,7 +110,7 @@ ${Object.entries(SUB).map(([k,l])=>`<span>${l}</span><span>${n(c.sub&&c.sub[k],0
 <span>重仓特征</span><span>PE ${n(c.feat.pe)} PB ${n(c.feat.pb)} ROE ${n(c.feat.roe)}% 增速 ${n(c.feat.g)}% 股息 ${n(c.feat.dy,2)}%</span>
 <span>前十大重合</span><span>${n(c.overlap*100,0)}%${C.gate2.exempt.includes(s)?"（本类免除风格关）":""}</span><span>换手率</span><span>${c.turnover==null?'<span class="warn">缺换手率</span>':c.turnover+"%（2025年报，上限"+C.turnover_cap[s]+"%）"}</span>
 <span>替换触发</span><span class="${c.triggers&&c.triggers.length?'warn':''}">${c.triggers==null?'—':(c.triggers.length?c.triggers.join("；"):"无")}</span></div></div>`}).join("");
-$("rb").innerHTML=`调仓季度 ${O.quarter}，调仓日 ${O.rebalance_date}${O.full_rerun?'（全流程重跑）':''}，下次调仓 ${O.next_rebalance} 之后首次周更；其间冻结，在任者仍过四关且无替换触发则留任。本期变动：${(O.changes||[]).join("；")||"无"}。权重合计 ${tw.toFixed(1)}%`+(tw<99.9?`，余 ${(100-tw).toFixed(1)}% 因单只上限30%或空缺未分配`:"");
+$("rb").innerHTML=`最近调仓 ${O.rebalance_date}${O.full_rerun?'（全流程重跑）':''}（季度标签 ${O.quarter}），下次评估窗口 ${O.next_rebalance}（每周五，与周更作业同日）；在任者仍过四关、公司门槛合格且无替换触发则留任，不是每周必换。本期变动：${(O.changes||[]).join("；")||"无"}。权重合计 ${tw.toFixed(1)}%`+(tw<99.9?`，余 ${(100-tw).toFixed(1)}% 因单只上限30%或空缺未分配`:"");
 const leg=xs=>(xs&&xs.length)?xs.map(x=>`${x.style||""} ${x.name||""} ${x.code||""}${x.weight!=null?" "+x.weight+"%":""}`).join("；"):"—";
 const wbook=w=>!w?"—":Object.entries(w).map(([k,v])=>k+" "+(v==null?'<span class="warn">缺数据</span>':v+"%")).join(" ");
 const ev=H.events||[];
@@ -131,6 +131,7 @@ $("rule").innerHTML=`<b>方案与口径</b><br>
 风格归类：QDII→海外；前十大中前三行业（TradingView行业）合计占净值>50%→主题；其余按重仓特征在池内百分位取最高：成长=增速+低PEG，质量=ROE，价值=低PB+低PE+股息率，趋势=前十大季度重合度低。<br>
 打分：风格稳定性30%、滚动胜率25%、回撤控制20%、经理年限15%、费率10%，各项池内排名折算0~100；趋势、海外类风格稳定项统一记50。前两名差<${C.tie_gap}分时选前十大重合度更高、规模更稳的。<br>
 体检：前十大重仓或单一行业重合>20%换掉得分低者；六只近三年月度收益平均相关≥0.8换掉相关最高者。权重按近三年月度波动率倒数，单只${C.weight.min}%~${C.weight.max}%，写入正式名单每只基金。<br>
+正式名单每周五与周更作业同步评估，有变动才调仓；在任者仍过四关、公司门槛合格且无替换触发则留任，不是每周必换。成长/质量/主题空缺不强制补入，权重不放大。全流程重跑仍为每年1月取各类第一。<br>
 替换触发：经理变更、规模单季变动超±50%、风格连续两季超±30%、换手超限、近一年同类后1/3且持续两年；新基金须完整通过四关。`;})
 .catch(e=>{$("meta").textContent="数据加载失败："+e;$("stale").classList.add("on");$("stale-why").textContent="未能读到 latest.json，不能把页面上的旧数字当成最新。"});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
