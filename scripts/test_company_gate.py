@@ -17,10 +17,10 @@ class TestWhitelistFile(unittest.TestCase):
         self.assertEqual([r["rank"] for r in rows], list(range(1, 21)))
         self.assertEqual(rows[0]["company"], "易方达基金管理有限公司")
         self.assertEqual(rows[19]["company"], "交银施罗德基金管理有限公司")
-        self.assertAlmostEqual(rows[19]["mixed_yi"], 837.6572, places=3)
+        self.assertAlmostEqual(rows[19]["mixed_yi"], 694.3426, places=3)
         self.assertEqual(self.wl["unit"], "亿元")
-        self.assertEqual(self.wl["period"], "2026-06-30")
-        self.assertEqual(self.wl["period_end"], "2026-06-30")
+        self.assertEqual(self.wl["period"], "2026-09-30")
+        self.assertEqual(self.wl["period_end"], "2026-09-30")
         self.assertIn("GetGmbdChart", self.wl["source_api"])
         self.assertIn("未说明份额是否去重", self.wl["share_class"])
 
@@ -28,7 +28,7 @@ class TestWhitelistFile(unittest.TestCase):
         self.assertEqual(self.wl["field"], "混合型")
         for item in ("公司总规模排名", "非货币市场公募规模", "权益规模", "单只基金规模"):
             self.assertIn(item, self.wl["not_used"])
-        self.assertTrue(any("2026-09-30" in x for x in self.wl["not_used"]))
+        self.assertTrue(any("2026-12-31" in x for x in self.wl["not_used"]))
         self.assertIn("fundType=002", self.wl["classification"])
 
 class TestMatching(unittest.TestCase):
@@ -43,10 +43,10 @@ class TestMatching(unittest.TestCase):
             ("南方基金管理股份有限公司", True, 8),
             ("万家基金", False, None),
             ("万家基金管理有限公司", False, None),
-            ("鹏华基金", True, 14),
+            ("鹏华基金", True, 12),
             ("华宝基金", False, None),
-            ("富国基金", True, 6),
-            ("富国基金管理有限公司", True, 6),
+            ("富国基金", True, 5),
+            ("富国基金管理有限公司", True, 5),
         ]
         for name, expect, rank in cases:
             got = cg.check(name, self.wl)
@@ -76,9 +76,10 @@ class TestMatching(unittest.TestCase):
         self.assertEqual(cg.check("东方红资产管理", self.wl)["rank"], 16)
         self.assertFalse(cg.check("中信", self.wl)["pass"])
         self.assertFalse(cg.check("华泰", self.wl)["pass"])
-        self.assertTrue(cg.check("华泰柏瑞基金", self.wl)["pass"])  # 2026-06-30 第17名
-        self.assertFalse(cg.check("博时基金", self.wl)["pass"])  # 2026-06-30 已出前二十
-        self.assertFalse(cg.check("平安基金", self.wl)["pass"])  # 第21名，卡在门外
+        self.assertTrue(cg.check("华泰柏瑞基金", self.wl)["pass"])  # 2026-09-30 第19名
+        self.assertFalse(cg.check("博时基金", self.wl)["pass"])  # 2026-09-30 仍不在前二十
+        self.assertFalse(cg.check("平安基金", self.wl)["pass"])  # 第22名，卡在门外
+        self.assertFalse(cg.check("财通基金", self.wl)["pass"])  # 第21名，卡在门外
         self.assertFalse(cg.check("圆信永丰基金", self.wl)["pass"])
         self.assertTrue(cg.check("汇添富基金", self.wl)["pass"])
         self.assertTrue(cg.check("易方达基金", self.wl)["pass"])

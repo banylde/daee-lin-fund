@@ -1,12 +1,15 @@
 """林部按周评估、同步调仓的单元测试。只用标准库，不访问网络，不改 data/official.json。"""
 import copy
 import datetime as dt
+import json
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rebalance as rb
+import trading_day as td
+import rule_4433 as r4433
 
 STY = ["成长", "趋势", "质量", "价值", "主题", "海外"]
 CFG = {
@@ -47,17 +50,38 @@ def funds_ok():
 
 
 class TestNextFriday(unittest.TestCase):
-    def test_next_rebalance_is_next_friday(self):
+    def test_next_data_refresh_is_next_friday(self):
         cases = [
             (dt.date(2026, 12, 4), dt.date(2026, 12, 11)),
             (dt.date(2026, 12, 9), dt.date(2026, 12, 11)),
             (dt.date(2026, 12, 10), dt.date(2026, 12, 11)),
             (dt.date(2026, 12, 11), dt.date(2026, 12, 18)),
             (dt.date(2026, 12, 12), dt.date(2026, 12, 18)),
+            (dt.date(2026, 12, 26), dt.date(2027, 1, 1)),
             (dt.date(2027, 1, 1), dt.date(2027, 1, 8)),
         ]
         for after, expect in cases:
             self.assertEqual(rb.next_friday_window(after), expect, after.isoformat())
+            self.assertEqual(rb.next_data_refresh(after), expect, after.isoformat())
+
+    def test_next_rebalance_rolls_off_sse_holiday(self):
+        self.assertFalse(td.is_trading_day(dt.date(2027, 1, 1)))
+        self.assertTrue(td.is_trading_day(dt.date(2027, 1, 4)))
+        self.assertEqual(td.roll_to_trading_day(dt.date(2027, 1, 1)), dt.date(2027, 1, 4))
+        self.assertEqual(rb.next_rebalance_date(dt.date(2026, 12, 26)), dt.date(2027, 1, 4))
+        self.assertEqual(rb.next_rebalance_date(dt.date(2027, 1, 1)), dt.date(2027, 1, 4))
+        self.assertEqual(rb.next_rebalance_date(dt.date(2027, 1, 4)), dt.date(2027, 1, 8))
+        self.assertEqual(rb.next_data_refresh(dt.date(2026, 12, 26)), dt.date(2027, 1, 1))
+        cal = rb.calendar_fields(dt.date(2026, 12, 26))
+        self.assertEqual(cal["freq"], "weekly")
+        self.assertEqual(cal["next_rebalance"], "2027-01-04")
+        self.assertEqual(cal["next_data_refresh"], "2027-01-01")
+        self.assertTrue(cal["next_rebalance_rolled"])
+
+    def test_open_friday_is_not_rolled(self):
+        self.assertTrue(td.is_trading_day(dt.date(2026, 12, 25)))
+        self.assertEqual(rb.next_rebalance_date(dt.date(2026, 12, 18)), dt.date(2026, 12, 25))
+        self.assertFalse(rb.calendar_fields(dt.date(2026, 12, 18))["next_rebalance_rolled"])
 
 
 class TestWeeklyWindow(unittest.TestCase):
@@ -66,12 +90,18 @@ class TestWeeklyWindow(unittest.TestCase):
         self.assertTrue(rb.in_weekly_window(dt.date(2026, 12, 11), CFG))
         self.assertFalse(rb.in_weekly_window(dt.date(2026, 12, 10), CFG))
         self.assertTrue(rb.in_weekly_window(dt.date(2026, 12, 18), CFG))
+        self.assertFalse(rb.in_weekly_window(dt.date(2027, 1, 1), CFG))  # 元旦休市，周五不评估
+        self.assertTrue(rb.in_weekly_window(dt.date(2027, 1, 4), CFG))  # 顺延至下一交易日
+        self.assertFalse(rb.job_plan(dt.date(2027, 1, 1), CFG)["evaluate"])
+        self.assertTrue(rb.job_plan(dt.date(2027, 1, 1), CFG)["data_refresh"])
+        self.assertTrue(rb.job_plan(dt.date(2027, 1, 4), CFG)["evaluate"])
 
     def test_annual_full_once_after_jan_25(self):
         old = {"full_rerun": True, "rebalance_date": "2026-11-06", "picks": THREE}
         self.assertFalse(rb.due_annual_full(dt.date(2026, 12, 11), old, CFG))
         self.assertFalse(rb.due_annual_full(dt.date(2027, 1, 22), old, CFG))  # 周五但未到 25 日
         self.assertTrue(rb.due_annual_full(dt.date(2027, 1, 29), old, CFG))
+        self.assertTrue(td.is_trading_day(dt.date(2027, 1, 29)))
         latched = dict(old, full_rerun_year=2027)
         self.assertFalse(rb.due_annual_full(dt.date(2027, 1, 29), latched, CFG))
 
@@ -206,6 +236,97 @@ class TestFullRerunWeights(unittest.TestCase):
         W = rb.inherit_style_weights(STY, prev, new, offr={"x": 1}, full=True, weights_fn=wfn)
         self.assertEqual(W["成长"], Wcalc["成长"])
         self.assertEqual(new[0]["weight"], Wcalc["趋势"])
+
+
+class TestFieldSyncAnd4433(unittest.TestCase):
+    def test_latest_and_official_calendar_fields_align(self):
+        cal = rb.calendar_fields(dt.date(2026, 12, 26))
+        official = {
+            "quarter": "2026Q4",
+            "rebalance_date": "2026-11-06",
+            "freq": cal["freq"],
+            "next_rebalance": cal["next_rebalance"],
+            "next_data_refresh": cal["next_data_refresh"],
+        }
+        latest_official = dict(official)
+        for key in ("quarter", "rebalance_date", "freq", "next_rebalance", "next_data_refresh"):
+            self.assertEqual(latest_official[key], official[key], key)
+        self.assertEqual(official["freq"], "weekly")
+        self.assertNotEqual(official["freq"], official["quarter"])
+        self.assertEqual(official["next_rebalance"], "2027-01-04")
+        self.assertTrue(official["next_rebalance"])
+
+    def test_published_files_share_calendar_and_keep_picks(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "data", "latest.json"), encoding="utf-8") as f:
+            latest = json.load(f)
+        with open(os.path.join(root, "data", "official.json"), encoding="utf-8") as f:
+            official = json.load(f)
+        for key in ("quarter", "rebalance_date", "freq", "next_rebalance", "next_data_refresh"):
+            self.assertEqual(latest["official"].get(key), official.get(key), key)
+        self.assertEqual(official["freq"], "weekly")
+        self.assertEqual(official["quarter"], "2026Q4")
+        as_of = dt.date.fromisoformat((latest.get("calendar") or {}).get("as_of") or "2026-12-26")
+        cal = rb.calendar_fields(as_of)
+        self.assertEqual(official["next_rebalance"], cal["next_rebalance"])
+        self.assertEqual(official["next_data_refresh"], cal["next_data_refresh"])
+        self.assertNotEqual(official["next_rebalance"], "2027-01-01")
+        self.assertEqual([p["code"] for p in official["picks"]], ["202019", "160613", "012060"])
+        self.assertEqual([p["weight"] for p in official["picks"]], [16.8, 26.3, 24.2])
+        self.assertEqual(latest["company_gate"]["n_missing_company"], 0)
+        snap = latest.get("compare_4433") or {}
+        self.assertEqual(snap.get("label"), "旁路对照（不参与正式入选）")
+        self.assertFalse(snap.get("affects_official"))
+
+    def test_4433_does_not_change_official_picks_or_weights(self):
+        F = funds_ok()
+        newsel = {
+            "成长": rec("000001", "某成长候选", "成长"),
+            "趋势": rec("202019", "南方策略优化混合", "趋势", mgr=["朱恒红"]),
+            "价值": rec("160613", "鹏华盛世创新混合(LOF)A", "价值", mgr=["伍旋"]),
+            "海外": rec("012060", "富国全球消费精选混合(QDII)人民币A", "海外", mgr=["彭陈晨"]),
+        }
+        picks, changes = rb.evaluate_official_picks(
+            STY, three(), newsel, F, False,
+            lambda rec_, inc: rb.incumbent_keeps(rec_, inc, lambda *a: []),
+        )
+        before = copy.deepcopy(picks)
+        rows = []
+        for s in STY:
+            for i in range(8):
+                rows.append({
+                    "style": s, "code": "%s%02d" % (s, i), "name": "%s对照%s" % (s, i),
+                    "r3m": 0.10 - i * 0.01, "r6m": 0.12 - i * 0.01,
+                    "r1y": 0.20 - i * 0.02, "r2y": 0.30 - i * 0.02,
+                    "r3y": 0.40 - i * 0.02, "r5y": 0.50 - i * 0.02,
+                    "official": s in {"趋势", "价值", "海外"} and i == 0,
+                })
+        snap = r4433.snapshot(rows, STY, official_styles={"趋势", "价值", "海外"}, vacant_styles=["成长", "质量", "主题"])
+        self.assertEqual(snap["label"], "旁路对照（不参与正式入选）")
+        self.assertFalse(snap["affects_official"])
+        self.assertGreaterEqual(snap["by_style"]["成长"]["n_pass"], 1)
+        self.assertEqual({p["style"]: p["code"] for p in picks}, {p["style"]: p["code"] for p in before})
+        W = rb.inherit_style_weights(STY, three(), picks, offr=None, full=False, weights_fn=None)
+        self.assertEqual(W, {"趋势": 16.8, "价值": 26.3, "海外": 24.2})
+        self.assertAlmostEqual(sum(W.values()), 67.3)
+        self.assertEqual(changes, [])
+        self.assertNotIn("成长", {p["style"] for p in picks})
+
+    def test_4433_requires_all_six_legs(self):
+        rows = []
+        for i in range(8):
+            rows.append({
+                "style": "成长", "code": "A%02d" % i, "name": "g%s" % i,
+                "r3m": 0.2 - i * 0.01, "r6m": 0.2 - i * 0.01,
+                "r1y": 0.3 - i * 0.02, "r2y": 0.4 - i * 0.02,
+                "r3y": 0.5 - i * 0.02, "r5y": None if i == 0 else 0.6 - i * 0.02,
+            })
+        ranked = r4433.evaluate_style(rows)
+        top = next(x for x in ranked if x["code"] == "A00")
+        self.assertFalse(top["pass_4433"])
+        self.assertIn("缺区间收益", top["why_4433"])
+        winner = next(x for x in ranked if x["code"] == "A01")
+        self.assertTrue(winner["pass_4433"])
 
 
 if __name__ == "__main__":
