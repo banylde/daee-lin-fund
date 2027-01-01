@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trading_day import latest_trading_day
 import company_gate
 import rebalance
+import rule_4433
 C = json.load(open(os.path.join(ROOT, "config.json")))
 GC = C.get("gate_company") or {}
 WL = None
@@ -90,6 +91,12 @@ def perf(f):
     p["roll"] = [(me[i] / me[i - 12] - 1) for i in range(12, len(me))]  # 近24个月滚动一年
     a = at(s, now_ts - 365 * DAY); b = at(s, now_ts - 730 * DAY)
     p["r1y"] = (s[-1][1] / a - 1) if a else None; p["r1y_prev"] = (a / b - 1) if a and b else None
+    c2 = at(s, now_ts - 730 * DAY); c5 = at(s, now_ts - 1825 * DAY)
+    m3 = at(s, now_ts - 91 * DAY); m6 = at(s, now_ts - 182 * DAY)
+    p["r2y"] = (s[-1][1] / c2 - 1) if c2 else None
+    p["r5y"] = (s[-1][1] / c5 - 1) if c5 else None
+    p["r3m"] = (s[-1][1] / m3 - 1) if m3 else None
+    p["r6m"] = (s[-1][1] / m6 - 1) if m6 else None
     return p
 
 # ---------- 准入 & 风格 ----------
@@ -360,6 +367,7 @@ def write_official(obj):
     json.dump(obj, open(OP, "w"), ensure_ascii=False, indent=1)
 
 window = rebalance.in_weekly_window(RUN_DATE, C)
+CAL = rebalance.calendar_fields(RUN_DATE)
 if old is None or window:
     full = old is None or rebalance.due_annual_full(RUN_DATE, old, C)
     prev = [dict(p) for p in (old or {}).get("picks") or []]
@@ -418,11 +426,17 @@ OFF = {p["style"]: p for p in (old["picks"] if old else [])}
 offr = {s: F[p["code"]] for s, p in OFF.items() if p["code"] in F and F[p["code"]].get("perf")}
 # 仅全流程重跑且六风格齐全时重算波动率倒数权重；否则替换继承该风格原权重，未齐不放大到 100%
 W8 = rebalance.inherit_style_weights(STY, start_picks, old["picks"] if old else [], offr, recompute_weights, weights)
+if old is not None:
+    # 日期/周期口径与 latest.json 同步；不改入选代码与权重
+    for k in ("freq", "next_rebalance", "next_data_refresh", "next_rebalance_rolled", "calendar_basis"):
+        if old.get(k) != CAL.get(k):
+            old[k] = CAL[k]
+            official_dirty = True
 if official_dirty and old is not None:
     write_official(old)
 for ev in pending:
     append_rebalance(ev["prev"], ev["new"], ev["date"], ev["quarter"], ev["full"], ev["changes"], ev["reason"], W8)
-nxt = rebalance.next_friday_window(RUN_DATE)
+nxt = dt.date.fromisoformat(CAL["next_rebalance"])
 
 def fetch_meta():
     p = os.path.join(ROOT, "data", "fetch_status.json")
@@ -440,6 +454,9 @@ def fetch_meta():
 
 status = fetch_meta()
 ltd = latest_trading_day()
+if not ltd:
+    from trading_day import last_trading_day_on_or_before
+    ltd = last_trading_day_on_or_before(RUN_DATE).isoformat()
 reasons = []
 stale = False
 if status.get("stale"):
@@ -477,7 +494,9 @@ out = {
     "fetched_at": RAW["fetched_at"], "sources": sources,
     "stale": stale, "stale_reason": "；".join(reasons), "latest_trading_day": ltd,
     "universe": RAW.get("counts", {}), "funnel": FUNNEL, "years": YEARS,
-    "official": old | {"next_rebalance": nxt.isoformat(), "weights": W8,
+    "official": old | {"next_rebalance": nxt.isoformat(), "next_data_refresh": CAL["next_data_refresh"],
+        "freq": CAL["freq"], "next_rebalance_rolled": CAL["next_rebalance_rolled"],
+        "calendar_basis": CAL["calendar_basis"], "weights": W8,
         "cards": [dict(card(offr[s], s), weight=W8.get(s)) for s in STY if s in offr]},
     "candidates": {s: [card(r, s) for r in CANDS[s][:5]] for s in STY},
     "check": CHECK, "empty": [s for s in STY if not CANDS[s]],
@@ -491,6 +510,27 @@ out = {
         "n_pass": sum(1 for r in F.values() if r.get("g_company")),
         "n_fail_after_g1": sum(1 for r in F.values() if r.get("g1") and r.get("qm") and not r.get("g_company")),
         "n_missing_company": sum(1 for r in F.values() if r.get("g1") and r.get("qm") and r.get("g_company_why") == "缺基金管理人"),
+        "latest_complete_period_note": (WL or {}).get("coverage_note"),
+    },
+    "compare_4433": rule_4433.snapshot(
+        [{
+            "style": r.get("style"), "code": r.get("code"), "name": r.get("name"), "company": r.get("company"),
+            "r3m": (r.get("perf") or {}).get("r3m"), "r6m": (r.get("perf") or {}).get("r6m"),
+            "r1y": (r.get("perf") or {}).get("r1y"), "r2y": (r.get("perf") or {}).get("r2y"),
+            "r3y": (None if (r.get("perf") or {}).get("r3y") is None else (r.get("perf") or {}).get("r3y") / 100.0),
+            "r5y": (r.get("perf") or {}).get("r5y"),
+            "official": bool(OFF.get(r.get("style"), {}).get("code") == r.get("code")),
+        } for r in pool if r.get("style") and r.get("perf")],
+        STY,
+        official_styles=set(OFF),
+        vacant_styles=[s for s in STY if s not in OFF],
+    ),
+    "calendar": {
+        "as_of": RUN_DATE.isoformat(),
+        "next_data_refresh": CAL["next_data_refresh"],
+        "next_rebalance": CAL["next_rebalance"],
+        "next_rebalance_rolled": CAL["next_rebalance_rolled"],
+        "basis": CAL["calendar_basis"],
     },
     "config": C,
 }

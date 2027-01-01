@@ -161,7 +161,8 @@ def jbgk(code):
 
 def holdings(code):
     qs = {}
-    for y in range(TODAY.year - 3, TODAY.year + 1):
+    # 风格关要近 12 季。跨年后若当年四季报未齐，必须还能取到三年前的季报。
+    for y in range(TODAY.year - 4, TODAY.year + 1):
         t = get(f"https://fundf10.eastmoney.com/FundArchivesDatas.aspx?type=jjcc&code={code}&topline=10&year={y}")
         for blk in re.split(r"股票投资明细", strip(t))[1:]:
             d = re.search(r"截止至： (\d{4}-\d{2}-\d{2})", blk)

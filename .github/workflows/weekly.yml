@@ -1,7 +1,8 @@
 name: 每周更新选基数据
 on:
   schedule:
-    - cron: "0 9 * * 5"   # UTC 09:00 = 北京时间周五 17:00；同步评估正式名单，有变动才写入，不是每周必换
+    - cron: "0 9 * * 5"     # UTC 09:00 = 北京时间周五 17:00；周度数据刷新。评估窗口若遇休市则顺延
+    - cron: "0 9 * * 1-4"   # 仅当上周五休市、评估窗口顺延到本日时才继续
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,24 +18,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 单元测试
+        run: python scripts/test_trading_day.py && python scripts/test_rebalance.py && python scripts/test_company_gate.py && python scripts/test_company_refresh.py
+      - name: 是否需要运行
+        id: plan
+        run: |
+          python scripts/rebalance.py > /tmp/job_plan.json
+          cat /tmp/job_plan.json
+          RUN=$(python -c "import json; print('true' if json.load(open('/tmp/job_plan.json'))['run'] else 'false')")
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then RUN=true; fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      - name: 刷新公司规模白名单（覆盖完整才切换报告期）
+        if: steps.plan.outputs.run == 'true'
+        run: python scripts/refresh_company_whitelist.py
       - name: 抓数
+        if: steps.plan.outputs.run == 'true'
         id: fetch
         run: WORKERS=12 python scripts/fetch.py
       - name: 换手率（2025年报，已缓存的不重抓）
         id: turnover
-        if: steps.fetch.outcome == 'success'
+        if: steps.plan.outputs.run == 'true' && steps.fetch.outcome == 'success'
         run: sudo apt-get install -y poppler-utils && python scripts/turnover.py
       - name: 筛选打分
         id: build
-        if: steps.fetch.outcome == 'success' && steps.turnover.outcome == 'success'
+        if: steps.plan.outputs.run == 'true' && steps.fetch.outcome == 'success' && steps.turnover.outcome == 'success'
         run: python scripts/build.py
       - name: 失败则只标记数据过期
-        if: steps.fetch.outcome == 'failure' || steps.turnover.outcome == 'failure' || steps.build.outcome == 'failure'
+        if: steps.plan.outputs.run == 'true' && (steps.fetch.outcome == 'failure' || steps.turnover.outcome == 'failure' || steps.build.outcome == 'failure')
         run: python scripts/mark_stale.py
       - name: 提交
-        if: always() && (steps.build.outcome == 'success' || steps.fetch.outcome == 'failure' || steps.turnover.outcome == 'failure' || steps.build.outcome == 'failure')
+        if: steps.plan.outputs.run == 'true' && (steps.build.outcome == 'success' || steps.fetch.outcome == 'failure' || steps.turnover.outcome == 'failure' || steps.build.outcome == 'failure')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/latest.json data/official.json data/turnover.json data/history.json
+          git add data/latest.json data/official.json data/turnover.json data/history.json data/company_whitelist.json
           if git diff --cached --quiet; then echo "无变化"; else git commit -m "data: $(TZ=Asia/Shanghai date '+%F %H:%M') 更新" && git push; fi
