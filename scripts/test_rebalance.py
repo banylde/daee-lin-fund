@@ -271,8 +271,17 @@ class TestFieldSyncAnd4433(unittest.TestCase):
         self.assertEqual(official["next_rebalance"], cal["next_rebalance"])
         self.assertEqual(official["next_data_refresh"], cal["next_data_refresh"])
         self.assertNotEqual(official["next_rebalance"], "2027-01-01")
-        self.assertEqual([p["code"] for p in official["picks"]], ["202019", "160613", "012060"])
-        self.assertEqual([p["weight"] for p in official["picks"]], [16.8, 26.3, 24.2])
+        self.assertTrue(official.get("locked"))
+        self.assertEqual(official["rebalance_date"], "2027-01-04")
+        self.assertEqual(
+            [p["code"] for p in official["picks"]],
+            ["519212", "008134", "026997", "968048", "006373", "027677"],
+        )
+        self.assertEqual(
+            [p["weight"] for p in official["picks"]],
+            [16.67, 16.67, 16.67, 16.67, 16.66, 16.66],
+        )
+        self.assertAlmostEqual(sum(p["weight"] for p in official["picks"]), 100.0, places=2)
         self.assertEqual(latest["company_gate"]["n_missing_company"], 0)
         snap = latest.get("compare_4433") or {}
         self.assertEqual(snap.get("label"), "旁路对照（不参与正式入选）")
@@ -328,6 +337,30 @@ class TestFieldSyncAnd4433(unittest.TestCase):
         winner = next(x for x in ranked if x["code"] == "A01")
         self.assertTrue(winner["pass_4433"])
 
+
+
+class TestLockedOfficial(unittest.TestCase):
+    def test_locked_official_returns_six_equal_weights(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "config.json"), encoding="utf-8") as f:
+            cfg = json.load(f)
+        picks, w, is_locked = rb.apply_locked_official(cfg)
+        self.assertTrue(is_locked)
+        self.assertEqual(
+            [p["code"] for p in picks],
+            ["519212", "008134", "026997", "968048", "006373", "027677"],
+        )
+        self.assertEqual(
+            [p["weight"] for p in picks],
+            [16.67, 16.67, 16.67, 16.67, 16.66, 16.66],
+        )
+        self.assertAlmostEqual(sum(w.values()), 100.0, places=2)
+
+    def test_unlocked_returns_false(self):
+        picks, w, is_locked = rb.apply_locked_official({"locked_official": {"enabled": False}})
+        self.assertFalse(is_locked)
+        self.assertIsNone(picks)
+        self.assertIsNone(w)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

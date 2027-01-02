@@ -100,16 +100,18 @@ applyStale(d,null);
 kday(KURLS[0]).catch(()=>kday(KURLS[1])).then(day=>applyStale(d,day)).catch(()=>{});
 $("meta").textContent=`净值日期 ${d.data_date} · 更新于 ${d.updated_at}（北京时间） · 数据源 ${d.sources.join("/")} · 起始池 ${Object.entries(d.universe).map(([k,v])=>k+" "+v).join("，")}`;
 const S=C.styles;let tw=0;
-$("six").innerHTML=S.map(s=>{const c=O.cards.find(x=>x.style===s);if(!c)return `<div class="cell"><h3>${s}</h3><div class="warn">本类无合格基金</div><div class="mute">见下方漏斗与卡关原因</div></div>`;const w=c.weight!=null?+c.weight:(O.weights&&O.weights[s]!=null?+O.weights[s]:null);if(w!=null)tw+=w;const wtxt=w==null?'<span class="warn">缺数据</span>':w+"%";
-return `<div class="cell"><h3>${s}<b>${wtxt}</b></h3><div class="bar" style="width:${w==null?0:w*3}%"></div><div style="margin:8px 0 6px">${c.name} <span class="mute">${c.code}</span> <span class="tag">权重 ${wtxt}</span></div><div class="kv">
+const dispStyles=O.locked?((O.picks||[]).map(p=>p.style)):S;
+$("six").innerHTML=dispStyles.map(s=>{const c=(O.cards||[]).find(x=>x.style===s)||((O.picks||[]).find(x=>x.style===s));if(!c)return `<div class="cell"><h3>${s}</h3><div class="warn">本类无合格基金</div><div class="mute">见下方漏斗与卡关原因</div></div>`;const w=c.weight!=null?+c.weight:(O.weights&&O.weights[s]!=null?+O.weights[s]:null);if(w!=null)tw+=w;const wtxt=w==null?'<span class="warn">缺数据</span>':w+"%";
+if(c.missing_metrics||!c.feat)return `<div class="cell"><h3>${s}<b>${wtxt}</b></h3><div class="bar" style="width:${w==null?0:w*3}%"></div><div style="margin:8px 0 6px">${c.name} <span class="mute">${c.code}</span> <span class="tag">权重 ${wtxt}</span> <span class="tag">锁定持仓</span></div><div class="kv"><span>权重</span><span>${wtxt}</span><span>经理</span><span>${(c.mgr||[]).join("、")||"—"}</span><span>状态</span><span>锁定正式持仓（不随周评估自动换仓；未纳入自动筛选打分）</span></div></div>`;
+return `<div class="cell"><h3>${s}<b>${wtxt}</b></h3><div class="bar" style="width:${w==null?0:w*3}%"></div><div style="margin:8px 0 6px">${c.name} <span class="mute">${c.code}</span> <span class="tag">权重 ${wtxt}</span>${O.locked?' <span class="tag">锁定持仓</span>':''}</div><div class="kv">
 <span>权重</span><span>${wtxt}</span>
 <span>综合得分</span><span>${n(c.score)}${c.tie_note?' <span class="warn">（'+c.tie_note+'）</span>':''}</span>
 ${Object.entries(SUB).map(([k,l])=>`<span>${l}</span><span>${n(c.sub&&c.sub[k],0)}</span>`).join("")}
 <span>经理</span><span>${(c.mgr||[]).join("、")} · 任职${n(c.tenure)}年</span><span>规模</span><span>${n(c.size,2)}亿 · 上季变动${c.scale_mom||"—"}</span>
 <span>费率</span><span>${n(c.fee,2)}%（管理+托管）</span><span>近三年</span><span>${pc(c.r3y)} · 最大回撤 ${pc(c.mdd)} · 年化波动 ${n(c.vol)}%</span>
-<span>自然年</span><span>${Y.map(y=>y+" "+pc(c.years[y])).join(" ")}</span><span>滚动胜率</span><span>${n(c.roll_win*100,0)}%</span>
+<span>自然年</span><span>${Y.map(y=>y+" "+pc((c.years||{})[y])).join(" ")}</span><span>滚动胜率</span><span>${c.roll_win==null?"—":n(c.roll_win*100,0)+"%"}</span>
 <span>重仓特征</span><span>PE ${n(c.feat.pe)} PB ${n(c.feat.pb)} ROE ${n(c.feat.roe)}% 增速 ${n(c.feat.g)}% 股息 ${n(c.feat.dy,2)}%</span>
-<span>前十大重合</span><span>${n(c.overlap*100,0)}%${C.gate2.exempt.includes(s)?"（本类免除风格关）":""}</span><span>换手率</span><span>${c.turnover==null?'<span class="warn">缺换手率</span>':c.turnover+"%（2025年报，上限"+C.turnover_cap[s]+"%）"}</span>
+<span>前十大重合</span><span>${c.overlap==null?"—":n(c.overlap*100,0)+"%"}${C.gate2.exempt.includes(s)?"（本类免除风格关）":""}</span><span>换手率</span><span>${c.turnover==null?'<span class="warn">缺换手率</span>':c.turnover+"%（2025年报，上限"+(C.turnover_cap[s]||"—")+"%）"}</span>
 <span>替换触发</span><span class="${c.triggers&&c.triggers.length?'warn':''}">${c.triggers==null?'—':(c.triggers.length?c.triggers.join("；"):"无")}</span></div></div>`}).join("");
 $("rb").innerHTML=`最近调仓 ${O.rebalance_date}${O.full_rerun?'（全流程重跑）':''}（季度标签 ${O.quarter}，频率 ${O.freq||C.rebalance.freq||"weekly"}）。下次周度数据刷新 ${O.next_data_refresh||"—"}（日历周五，休市日照常刷新数据）。下次评估/调仓窗口 ${O.next_rebalance}${O.next_rebalance_rolled?"（原周五休市，已顺延至下一交易日）":""}；在任者仍过四关、公司门槛合格且无替换触发则留任，不是每周必换。本期变动：${(O.changes||[]).join("；")||"无"}。权重合计 ${tw.toFixed(1)}%`+(tw<99.9?`，余 ${(100-tw).toFixed(1)}% 因单只上限30%或空缺未分配`:"");
 const R4=d.compare_4433||{};

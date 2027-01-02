@@ -368,7 +368,21 @@ def write_official(obj):
 
 window = rebalance.in_weekly_window(RUN_DATE, C)
 CAL = rebalance.calendar_fields(RUN_DATE)
-if old is None or window:
+locked_picks, locked_w, is_locked = rebalance.apply_locked_official(C)
+if is_locked:
+    if old is None:
+        raise RuntimeError("locked_official 已启用，但 data/official.json 缺失")
+    if old.get("picks") != locked_picks:
+        old["picks"] = locked_picks
+        official_dirty = True
+    if not old.get("locked"):
+        old["locked"] = True
+        official_dirty = True
+    note = (C.get("locked_official") or {}).get("note")
+    if note and old.get("locked_note") != note:
+        old["locked_note"] = note
+        official_dirty = True
+elif old is None or window:
     full = old is None or rebalance.due_annual_full(RUN_DATE, old, C)
     prev = [dict(p) for p in (old or {}).get("picks") or []]
     new_picks, ch = rebalance.evaluate_official_picks(
@@ -393,8 +407,8 @@ if old is None or window:
         # 全流程已评估但名单未变：只记下年份，避免同一 1 月内下周再重跑；不写空调仓记录
         old["full_rerun_year"] = RUN_DATE.year
         official_dirty = True
-# 窗口外公司硬门槛仍立即移出不合格者，不放大其余权重，不强制补入
-if old and (GC.get("enabled", True)):
+# 窗口外公司硬门槛仍立即移出不合格者，不放大其余权重，不强制补入（锁定模式跳过）
+if (not is_locked) and old and (GC.get("enabled", True)):
     prev = [dict(p) for p in old.get("picks") or []]
     kept, dropped = rebalance.drop_company_failures(prev, pick_company_ok)
     if dropped:
@@ -405,8 +419,8 @@ if old and (GC.get("enabled", True)):
                         "changes": lines, "reason": "；".join(lines) + "；对应风格暂空，权重不放大，不强制补入",
                         "prev": prev, "new": [dict(p) for p in kept]})
         official_dirty = True
-# 规则改动后空缺类补入（仅 config.fill_styles 列明的类，且该类正式名单为空时）
-fill = [s for s in C.get("fill_styles", []) if s not in {p["style"] for p in old["picks"]} and newsel.get(s)]
+# 规则改动后空缺类补入（仅 config.fill_styles 列明的类，且该类正式名单为空时；锁定模式跳过）
+fill = [] if is_locked else [s for s in C.get("fill_styles", []) if s not in {p["style"] for p in old["picks"]} and newsel.get(s)]
 # 公司门槛不合格的风格不得借 fill_styles 补回；fill 前再过滤候选
 fill = [s for s in fill if newsel.get(s) and newsel[s].get("g_company")]
 if fill:
@@ -425,7 +439,7 @@ HIT = [p["name"] for p in ((old or {}).get("picks") or []) if EXN.search(p["name
 OFF = {p["style"]: p for p in (old["picks"] if old else [])}
 offr = {s: F[p["code"]] for s, p in OFF.items() if p["code"] in F and F[p["code"]].get("perf")}
 # 仅全流程重跑且六风格齐全时重算波动率倒数权重；否则替换继承该风格原权重，未齐不放大到 100%
-W8 = rebalance.inherit_style_weights(STY, start_picks, old["picks"] if old else [], offr, recompute_weights, weights)
+W8 = locked_w if is_locked else rebalance.inherit_style_weights(STY, start_picks, old["picks"] if old else [], offr, recompute_weights, weights)
 if old is not None:
     # 日期/周期口径与 latest.json 同步；不改入选代码与权重
     for k in ("freq", "next_rebalance", "next_data_refresh", "next_rebalance_rolled", "calendar_basis"):
@@ -497,7 +511,16 @@ out = {
     "official": old | {"next_rebalance": nxt.isoformat(), "next_data_refresh": CAL["next_data_refresh"],
         "freq": CAL["freq"], "next_rebalance_rolled": CAL["next_rebalance_rolled"],
         "calendar_basis": CAL["calendar_basis"], "weights": W8,
-        "cards": [dict(card(offr[s], s), weight=W8.get(s)) for s in STY if s in offr]},
+        "cards": [
+            dict(card(F[p["code"]], p["style"]), weight=W8.get(p["style"]), locked=is_locked)
+            if (p["code"] in F and F[p["code"]].get("perf"))
+            else {
+                "style": p["style"], "code": p["code"], "name": p["name"], "mgr": p.get("mgr") or [],
+                "weight": W8.get(p["style"], p.get("weight")), "locked": is_locked, "missing_metrics": True,
+                "score": None, "feat": {}, "years": {}, "triggers": None,
+            }
+            for p in ((old or {}).get("picks") or [])
+        ]},
     "candidates": {s: [card(r, s) for r in CANDS[s][:5]] for s in STY},
     "check": CHECK, "empty": [s for s in STY if not CANDS[s]],
     "fails": {s: {} for s in STY}, "quant_excluded": EXCL, "excl_hit_official": HIT,
@@ -540,4 +563,4 @@ for r in pool:
         for w in why.split("；"):
             k = w.split("：")[0][:14]; out["fails"][r["style"]][k] = out["fails"][r["style"]].get(k, 0) + 1
 json.dump(out, open(os.path.join(ROOT, "data", "latest.json"), "w"), ensure_ascii=False, indent=1)
-print(json.dumps({"funnel": FUNNEL, "empty": out["empty"], "stale": stale, "latest_trading_day": ltd, "official": [(c["style"], c["code"], c["name"], c["score"], c.get("weight")) for c in out["official"]["cards"]], "check": {k: CHECK[k] for k in ["log", "avg_corr", "corr_dist"]}, "fails": out["fails"], "ovd": out["overlap_dist"], "cov": out["turnover_cov"], "quant": EXCL}, ensure_ascii=False, indent=1))
+print(json.dumps({"funnel": FUNNEL, "empty": out["empty"], "stale": stale, "latest_trading_day": ltd, "official": [(c["style"], c["code"], c["name"], c.get("score"), c.get("weight")) for c in out["official"]["cards"]], "check": {k: CHECK[k] for k in ["log", "avg_corr", "corr_dist"]}, "fails": out["fails"], "ovd": out["overlap_dist"], "cov": out["turnover_cov"], "quant": EXCL}, ensure_ascii=False, indent=1))

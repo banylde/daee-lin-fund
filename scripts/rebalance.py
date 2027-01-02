@@ -222,6 +222,30 @@ def inherit_style_weights(all_styles, prev_picks, new_picks, offr, full, weights
     return W
 
 
+
+def apply_locked_official(cfg):
+    """若 config.locked_official.enabled 为真，返回 (picks, weights_map, True)。
+    锁定模式下跳过周评估、年度全量重跑与公司门槛移出，保持固定名单与权重。
+    """
+    locked = (cfg or {}).get("locked_official") or {}
+    if not locked.get("enabled"):
+        return None, None, False
+    raw_picks = locked.get("picks") or []
+    if not raw_picks:
+        raise RuntimeError("locked_official.enabled 为真，但 picks 为空")
+    picks, weights = [], {}
+    for p in raw_picks:
+        row = {
+            "style": p["style"],
+            "code": str(p["code"]).strip(),
+            "name": p["name"],
+            "mgr": list(p.get("mgr") or []),
+            "weight": float(p["weight"]),
+        }
+        picks.append(row)
+        weights[row["style"]] = row["weight"]
+    return picks, weights, True
+
 if __name__ == "__main__":
     import json
     cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.json")
