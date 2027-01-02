@@ -76,43 +76,71 @@
  ],
  "official": {
   "quarter": "2026Q4",
-  "rebalance_date": "2026-11-06",
-  "full_rerun": true,
+  "rebalance_date": "2027-01-04",
+  "full_rerun": false,
+  "locked": true,
+  "locked_note": "用户授权锁定林部六只正式持仓（2027-01-04 生效），固定等权合计 100.00%，不随意自动调整；跳过周评估换仓、年度重跑替换和公司门槛移出。候选基金池保持原四关与混合型规模前二十基金公司硬门槛，继续按周正常更新。",
   "picks": [
    {
     "style": "趋势",
-    "code": "202019",
-    "name": "南方策略优化混合",
+    "code": "519212",
+    "name": "万家宏观择时多策略A",
     "mgr": [
-     "朱恒红"
+     "黄海"
     ],
-    "weight": 16.8
+    "weight": 16.67
    },
    {
     "style": "价值",
-    "code": "160613",
-    "name": "鹏华盛世创新混合(LOF)A",
+    "code": "008134",
+    "name": "鹏华优选价值股票A",
     "mgr": [
      "伍旋"
     ],
-    "weight": 26.3
+    "weight": 16.67
    },
    {
-    "style": "海外",
-    "code": "012060",
-    "name": "富国全球消费精选混合(QDII)人民币A",
+    "style": "成长",
+    "code": "026997",
+    "name": "易方达成长景明混合A",
     "mgr": [
-     "彭陈晨"
+     "何崇恺"
     ],
-    "weight": 24.2
+    "weight": 16.67
+   },
+   {
+    "style": "质量",
+    "code": "968048",
+    "name": "摩根亚洲股息人民币累计",
+    "mgr": [
+     "Ruben Lienhard",
+     "何世宁"
+    ],
+    "weight": 16.67
+   },
+   {
+    "style": "主题",
+    "code": "006373",
+    "name": "国富全球科技互联混合(QDII)人民币A",
+    "mgr": [
+     "狄星华"
+    ],
+    "weight": 16.66
+   },
+   {
+    "style": "均衡",
+    "code": "027677",
+    "name": "南方远航混合A",
+    "mgr": [
+     "范佳瓅"
+    ],
+    "weight": 16.66
    }
   ],
   "changes": [
-   "首次建立",
-   "海外：规则改动后补入富国全球消费精选混合(QDII)人民币A（2026-11-09）",
-   "公司门槛（2026-11-16）：移出国联安核心资产策略混合、万家臻选混合A、华宝核心优势混合A；成长/质量/主题暂空，不强制补入，权重不放大"
+   "2027-01-04：用户批准锁定林部六只正式持仓（519212、008134、026997、968048、006373、027677），固定等权合计 100.00%，不随意调整；候选基金池保持原四关与公司门槛继续按周更新"
   ],
-  "company_gate": {
+  "legacy_company_gate": {
    "applied_locally": true,
    "published": true,
    "period": "2026-06-30",
@@ -169,163 +197,98 @@
   "next_rebalance_rolled": true,
   "calendar_basis": "周度数据刷新日=日历周五；评估/调仓窗口=该周五，遇 A 股休市顺延至下一个交易日",
   "weights": {
-   "趋势": 16.8,
-   "价值": 26.3,
-   "海外": 24.2
+   "趋势": 16.67,
+   "价值": 16.67,
+   "成长": 16.67,
+   "质量": 16.67,
+   "主题": 16.66,
+   "均衡": 16.66
   },
   "cards": [
    {
     "style": "趋势",
-    "code": "202019",
-    "name": "南方策略优化混合",
-    "type": "混合型-偏股",
-    "company": "南方基金",
-    "company_full": "南方基金管理股份有限公司",
-    "company_rank": 8,
+    "code": "519212",
+    "name": "万家宏观择时多策略A",
     "mgr": [
-     "朱恒红"
+     "黄海"
     ],
-    "tenure": 6.02,
-    "size": 2.94,
-    "fee": 1.4,
-    "score": 50.0,
-    "sub": {
-     "stability": 50.0,
-     "roll_win": 50.0,
-     "drawdown": 50.0,
-     "tenure": 50.0,
-     "fee": 50.0
-    },
-    "r3y": 46.26,
-    "mdd": -30.6,
-    "vol": 23.65,
-    "roll_win": 1.0,
-    "years": {
-     "2023": -10.34,
-     "2024": 9.42,
-     "2025": 43.61
-    },
-    "purity": null,
-    "dev": null,
-    "overlap": 0.055,
-    "turnover": 293.8,
-    "feat": {
-     "pe": 34.55,
-     "pb": 6.28,
-     "roe": 28.13,
-     "g": 141.48,
-     "dy": null
-    },
-    "top3_sector": 17.8,
-    "last_q": "2026-09-30",
-    "nq": 12,
-    "scale_mom": "-15.32%",
-    "triggers": [],
-    "tie_note": "与第二名差<3分，按风格纯度/规模稳定择优",
-    "g4_why": "",
-    "weight": 16.8
+    "weight": 16.67,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
    },
    {
     "style": "价值",
-    "code": "160613",
-    "name": "鹏华盛世创新混合(LOF)A",
-    "type": "混合型-偏股",
-    "company": "鹏华基金",
-    "company_full": "鹏华基金管理有限公司",
-    "company_rank": 12,
+    "code": "008134",
+    "name": "鹏华优选价值股票A",
     "mgr": [
      "伍旋"
     ],
-    "tenure": 15.01,
-    "size": 10.33,
-    "fee": 1.4,
-    "score": 68.3,
-    "sub": {
-     "stability": 100.0,
-     "roll_win": 0.0,
-     "drawdown": 66.7,
-     "tenure": 100.0,
-     "fee": 100.0
-    },
-    "r3y": 61.84,
-    "mdd": -14.84,
-    "vol": 15.19,
-    "roll_win": 0.75,
-    "years": {
-     "2023": 0.35,
-     "2024": 21.68,
-     "2025": 20.53
-    },
-    "purity": 0.155,
-    "dev": null,
-    "overlap": 0.845,
-    "turnover": 62.1,
-    "feat": {
-     "pe": 14.85,
-     "pb": 2.33,
-     "roe": 15.82,
-     "g": 27.32,
-     "dy": null
-    },
-    "top3_sector": 42.5,
-    "last_q": "2026-09-30",
-    "nq": 12,
-    "scale_mom": "17.90%",
-    "triggers": [],
-    "tie_note": null,
-    "g4_why": "",
-    "weight": 26.3
+    "weight": 16.67,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
    },
    {
-    "style": "海外",
-    "code": "012060",
-    "name": "富国全球消费精选混合(QDII)人民币A",
-    "type": "QDII-混合偏股",
-    "company": "富国基金",
-    "company_full": "富国基金管理有限公司",
-    "company_rank": 5,
+    "style": "成长",
+    "code": "026997",
+    "name": "易方达成长景明混合A",
     "mgr": [
-     "彭陈晨"
+     "何崇恺"
     ],
-    "tenure": 5.12,
-    "size": 5.21,
-    "fee": 1.4,
-    "score": 25.0,
-    "sub": {
-     "stability": 50.0,
-     "roll_win": 0.0,
-     "drawdown": 0.0,
-     "tenure": 0.0,
-     "fee": 100.0
-    },
-    "r3y": 76.91,
-    "mdd": -22.09,
-    "vol": 16.16,
-    "roll_win": 0.667,
-    "years": {
-     "2023": -0.38,
-     "2024": 38.48,
-     "2025": 42.8
-    },
-    "purity": null,
-    "dev": null,
-    "overlap": 0.373,
-    "turnover": null,
-    "feat": {
-     "pe": 14.1,
-     "pb": 3.47,
-     "roe": -110.39,
-     "g": 35.12,
-     "dy": null
-    },
-    "top3_sector": null,
-    "last_q": "2026-09-30",
-    "nq": 12,
-    "scale_mom": "-14.83%",
-    "triggers": [],
-    "tie_note": null,
-    "g4_why": "",
-    "weight": 24.2
+    "weight": 16.67,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
+   },
+   {
+    "style": "质量",
+    "code": "968048",
+    "name": "摩根亚洲股息人民币累计",
+    "mgr": [
+     "Ruben Lienhard",
+     "何世宁"
+    ],
+    "weight": 16.67,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
+   },
+   {
+    "style": "主题",
+    "code": "006373",
+    "name": "国富全球科技互联混合(QDII)人民币A",
+    "mgr": [
+     "狄星华"
+    ],
+    "weight": 16.66,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
+   },
+   {
+    "style": "均衡",
+    "code": "027677",
+    "name": "南方远航混合A",
+    "mgr": [
+     "范佳瓅"
+    ],
+    "weight": 16.66,
+    "locked": true,
+    "missing_metrics": true,
+    "feat": {},
+    "years": {},
+    "triggers": null
    }
   ]
  },
@@ -344,15 +307,15 @@
      "樊勇"
     ],
     "tenure": 5.89,
-    "size": 22.0,
+    "size": 22,
     "fee": 1.4,
-    "score": 100.0,
+    "score": 100,
     "sub": {
-     "stability": 100.0,
-     "roll_win": 100.0,
-     "drawdown": 100.0,
-     "tenure": 100.0,
-     "fee": 100.0
+     "stability": 100,
+     "roll_win": 100,
+     "drawdown": 100,
+     "tenure": 100,
+     "fee": 100
     },
     "r3y": 44.69,
     "mdd": -33.15,
@@ -366,7 +329,7 @@
     "purity": 0.418,
     "dev": null,
     "overlap": 0.582,
-    "turnover": 214.0,
+    "turnover": 214,
     "feat": {
      "pe": 28.76,
      "pb": 3.24,
@@ -398,18 +361,18 @@
     "tenure": 6.02,
     "size": 2.94,
     "fee": 1.4,
-    "score": 50.0,
+    "score": 50,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 50.0,
-     "drawdown": 50.0,
-     "tenure": 50.0,
-     "fee": 50.0
+     "stability": 50,
+     "roll_win": 50,
+     "drawdown": 50,
+     "tenure": 50,
+     "fee": 50
     },
     "r3y": 46.26,
     "mdd": -30.6,
     "vol": 23.65,
-    "roll_win": 1.0,
+    "roll_win": 1,
     "years": {
      "2023": -10.34,
      "2024": 9.42,
@@ -448,18 +411,18 @@
     "tenure": 5.46,
     "size": 43.07,
     "fee": 1.4,
-    "score": 50.0,
+    "score": 50,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 100.0,
-     "drawdown": 0.0,
-     "tenure": 0.0,
-     "fee": 100.0
+     "stability": 50,
+     "roll_win": 100,
+     "drawdown": 0,
+     "tenure": 0,
+     "fee": 100
     },
     "r3y": 52.49,
     "mdd": -32.81,
     "vol": 28.37,
-    "roll_win": 1.0,
+    "roll_win": 1,
     "years": {
      "2023": -10.96,
      "2024": 5.56,
@@ -476,7 +439,7 @@
      "g": 35.38,
      "dy": null
     },
-    "top3_sector": 36.0,
+    "top3_sector": 36,
     "last_q": "2026-09-30",
     "nq": 12,
     "scale_mom": "-17.09%",
@@ -498,13 +461,13 @@
     "tenure": 11.1,
     "size": 30.95,
     "fee": 1.4,
-    "score": 50.0,
+    "score": 50,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 0.0,
-     "drawdown": 100.0,
-     "tenure": 100.0,
-     "fee": 0.0
+     "stability": 50,
+     "roll_win": 0,
+     "drawdown": 100,
+     "tenure": 100,
+     "fee": 0
     },
     "r3y": 32.5,
     "mdd": -25.34,
@@ -550,13 +513,13 @@
     "tenure": 11.54,
     "size": 20.29,
     "fee": 1.4,
-    "score": 70.0,
+    "score": 70,
     "sub": {
-     "stability": 100.0,
+     "stability": 100,
      "roll_win": 33.3,
      "drawdown": 33.3,
-     "tenure": 100.0,
-     "fee": 100.0
+     "tenure": 100,
+     "fee": 100
     },
     "r3y": 66.26,
     "mdd": -25.25,
@@ -603,8 +566,8 @@
     "score": 56.7,
     "sub": {
      "stability": 66.7,
-     "roll_win": 100.0,
-     "drawdown": 0.0,
+     "roll_win": 100,
+     "drawdown": 0,
      "tenure": 33.3,
      "fee": 66.7
     },
@@ -620,7 +583,7 @@
     "purity": 0.436,
     "dev": null,
     "overlap": 0.564,
-    "turnover": 117.0,
+    "turnover": 117,
     "feat": {
      "pe": 19.96,
      "pb": 3.94,
@@ -650,13 +613,13 @@
     "tenure": 5.53,
     "size": 2.25,
     "fee": 1.4,
-    "score": 40.0,
+    "score": 40,
     "sub": {
      "stability": 33.3,
      "roll_win": 66.7,
      "drawdown": 66.7,
-     "tenure": 0.0,
-     "fee": 0.0
+     "tenure": 0,
+     "fee": 0
     },
     "r3y": 39.47,
     "mdd": -23.49,
@@ -670,7 +633,7 @@
     "purity": 0.436,
     "dev": null,
     "overlap": 0.564,
-    "turnover": 132.0,
+    "turnover": 132,
     "feat": {
      "pe": 20.45,
      "pb": 3.26,
@@ -702,9 +665,9 @@
     "fee": 1.4,
     "score": 33.3,
     "sub": {
-     "stability": 0.0,
-     "roll_win": 0.0,
-     "drawdown": 100.0,
+     "stability": 0,
+     "roll_win": 0,
+     "drawdown": 100,
      "tenure": 66.7,
      "fee": 33.3
     },
@@ -754,11 +717,11 @@
     "fee": 1.4,
     "score": 68.3,
     "sub": {
-     "stability": 100.0,
-     "roll_win": 0.0,
+     "stability": 100,
+     "roll_win": 0,
      "drawdown": 66.7,
-     "tenure": 100.0,
-     "fee": 100.0
+     "tenure": 100,
+     "fee": 100
     },
     "r3y": 61.84,
     "mdd": -14.84,
@@ -805,15 +768,15 @@
     "score": 51.7,
     "sub": {
      "stability": 33.3,
-     "roll_win": 100.0,
-     "drawdown": 0.0,
+     "roll_win": 100,
+     "drawdown": 0,
      "tenure": 66.7,
      "fee": 66.7
     },
     "r3y": 53.35,
     "mdd": -15.43,
     "vol": 17.52,
-    "roll_win": 1.0,
+    "roll_win": 1,
     "years": {
      "2023": 6.61,
      "2024": 13.38,
@@ -852,18 +815,18 @@
     "tenure": 11.3,
     "size": 46.41,
     "fee": 1.4,
-    "score": 45.0,
+    "score": 45,
     "sub": {
-     "stability": 0.0,
+     "stability": 0,
      "roll_win": 66.7,
-     "drawdown": 100.0,
+     "drawdown": 100,
      "tenure": 33.3,
      "fee": 33.3
     },
     "r3y": 48.91,
     "mdd": -14.63,
     "vol": 17.75,
-    "roll_win": 1.0,
+    "roll_win": 1,
     "years": {
      "2023": 6.72,
      "2024": 15.15,
@@ -902,13 +865,13 @@
     "tenure": 4.46,
     "size": 9.41,
     "fee": 1.4,
-    "score": 35.0,
+    "score": 35,
     "sub": {
      "stability": 66.7,
      "roll_win": 33.3,
      "drawdown": 33.3,
-     "tenure": 0.0,
-     "fee": 0.0
+     "tenure": 0,
+     "fee": 0
     },
     "r3y": 41.17,
     "mdd": -15.41,
@@ -954,13 +917,13 @@
     "tenure": 5.39,
     "size": 2.94,
     "fee": 1.4,
-    "score": 65.0,
+    "score": 65,
     "sub": {
-     "stability": 100.0,
-     "roll_win": 100.0,
-     "drawdown": 0.0,
-     "tenure": 0.0,
-     "fee": 100.0
+     "stability": 100,
+     "roll_win": 100,
+     "drawdown": 0,
+     "tenure": 0,
+     "fee": 100
     },
     "r3y": 60.98,
     "mdd": -40.33,
@@ -1006,11 +969,11 @@
     "fee": 1.4,
     "score": 52.5,
     "sub": {
-     "stability": 0.0,
-     "roll_win": 50.0,
-     "drawdown": 100.0,
-     "tenure": 100.0,
-     "fee": 50.0
+     "stability": 0,
+     "roll_win": 50,
+     "drawdown": 100,
+     "tenure": 100,
+     "fee": 50
     },
     "r3y": 74.08,
     "mdd": -32.69,
@@ -1056,11 +1019,11 @@
     "fee": 1.4,
     "score": 32.5,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 0.0,
-     "drawdown": 50.0,
-     "tenure": 50.0,
-     "fee": 0.0
+     "stability": 50,
+     "roll_win": 0,
+     "drawdown": 50,
+     "tenure": 50,
+     "fee": 0
     },
     "r3y": 73.09,
     "mdd": -33.54,
@@ -1106,13 +1069,13 @@
     "tenure": 6.29,
     "size": 10.8,
     "fee": 1.4,
-    "score": 75.0,
+    "score": 75,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 100.0,
-     "drawdown": 100.0,
-     "tenure": 100.0,
-     "fee": 0.0
+     "stability": 50,
+     "roll_win": 100,
+     "drawdown": 100,
+     "tenure": 100,
+     "fee": 0
     },
     "r3y": 51.26,
     "mdd": -20.87,
@@ -1156,13 +1119,13 @@
     "tenure": 5.12,
     "size": 5.21,
     "fee": 1.4,
-    "score": 25.0,
+    "score": 25,
     "sub": {
-     "stability": 50.0,
-     "roll_win": 0.0,
-     "drawdown": 0.0,
-     "tenure": 0.0,
-     "fee": 100.0
+     "stability": 50,
+     "roll_win": 0,
+     "drawdown": 0,
+     "tenure": 0,
+     "fee": 100
     },
     "r3y": 76.91,
     "mdd": -22.09,
@@ -1333,11 +1296,11 @@
       "r3y": 194.94,
       "r5y": 114.87,
       "ranks": {
-       "r1y": 100.0,
-       "r2y": 100.0,
-       "r3y": 100.0,
-       "r5y": 100.0,
-       "r3m": 97.0,
+       "r1y": 100,
+       "r2y": 100,
+       "r3y": 100,
+       "r5y": 100,
+       "r3m": 97,
        "r6m": 85.1
       },
       "pass_4433": true
@@ -1405,7 +1368,7 @@
       "company": "汇添富基金",
       "r3m": -2.45,
       "r6m": -14.25,
-      "r1y": 24.0,
+      "r1y": 24,
       "r2y": 89.89,
       "r3y": 86.1,
       "r5y": 42.37,
@@ -1442,7 +1405,7 @@
        "r2y": 90.2,
        "r3y": 95.9,
        "r5y": 95.9,
-       "r3m": 100.0,
+       "r3m": 100,
        "r6m": 98.4
       },
       "pass_4433": true
@@ -1516,7 +1479,7 @@
      "r2y": 90.2,
      "r3y": 95.9,
      "r5y": 95.9,
-     "r3m": 100.0,
+     "r3m": 100,
      "r6m": 98.4
     }
    },
@@ -1544,7 +1507,7 @@
     "ranks": {
      "r1y": 64.7,
      "r2y": 76.5,
-     "r3y": 100.0,
+     "r3y": 100,
      "r5y": 94.1,
      "r3m": 94.1,
      "r6m": 88.2
@@ -1652,6 +1615,68 @@
    ],
    "_note": "硬门槛：混合型基金管理规模前二十名的基金公司方可入选，适用于全部六风格（含海外）。当前统计期见 data/company_whitelist.json 的 period_end。缺基金管理人或不在白名单一律不纳入。不改变其他既有准入。不合格者不强制补入凑满六只。",
    "company_map": "data/fund_companies.json"
+  },
+  "locked_official": {
+   "enabled": true,
+   "effective_date": "2027-01-04",
+   "note": "用户授权锁定林部六只正式持仓（2027-01-04 生效），固定等权合计 100.00%，不随意自动调整；跳过周评估换仓、年度重跑替换和公司门槛移出。候选基金池保持原四关与混合型规模前二十基金公司硬门槛，继续按周正常更新。",
+   "picks": [
+    {
+     "style": "趋势",
+     "code": "519212",
+     "name": "万家宏观择时多策略A",
+     "mgr": [
+      "黄海"
+     ],
+     "weight": 16.67
+    },
+    {
+     "style": "价值",
+     "code": "008134",
+     "name": "鹏华优选价值股票A",
+     "mgr": [
+      "伍旋"
+     ],
+     "weight": 16.67
+    },
+    {
+     "style": "成长",
+     "code": "026997",
+     "name": "易方达成长景明混合A",
+     "mgr": [
+      "何崇恺"
+     ],
+     "weight": 16.67
+    },
+    {
+     "style": "质量",
+     "code": "968048",
+     "name": "摩根亚洲股息人民币累计",
+     "mgr": [
+      "Ruben Lienhard",
+      "何世宁"
+     ],
+     "weight": 16.67
+    },
+    {
+     "style": "主题",
+     "code": "006373",
+     "name": "国富全球科技互联混合(QDII)人民币A",
+     "mgr": [
+      "狄星华"
+     ],
+     "weight": 16.66
+    },
+    {
+     "style": "均衡",
+     "code": "027677",
+     "name": "南方远航混合A",
+     "mgr": [
+      "范佳瓅"
+     ],
+     "weight": 16.66
+    }
+   ]
   }
  }
 }
